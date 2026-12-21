@@ -72,8 +72,12 @@ def _to_dataframe(records: list[dict[str, Any]]) -> pd.DataFrame:
 
 def _download_excel_bytes(dataframe: pd.DataFrame) -> bytes:
     output = BytesIO()
+    # Excel ne gere pas les dates avec fuseau horaire : on les convertit en UTC naif.
+    excel_df = dataframe.copy()
+    for column in excel_df.select_dtypes(include=["datetimetz"]).columns:
+        excel_df[column] = excel_df[column].dt.tz_convert("UTC").dt.tz_localize(None)
     with pd.ExcelWriter(output, engine="openpyxl") as writer:
-        dataframe.to_excel(writer, index=False)
+        excel_df.to_excel(writer, index=False)
     return output.getvalue()
 
 
