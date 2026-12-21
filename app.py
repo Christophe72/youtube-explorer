@@ -14,6 +14,7 @@ import streamlit as st
 
 from analytics.channel_compare import build_channel_comparison
 from analytics.engagement import compute_engagement_metrics
+from analytics.sponsor_ranking import RANKING_CRITERIA, build_sponsor_ranking, top_sponsors
 from config import get_api_key
 from persistence.history_store import HistoryStore
 from services.sponsor_detector import SponsorDetector
@@ -364,6 +365,15 @@ def _render_sponsors_tab(plot_template: str, limit: int, auto_save_step: int, hi
             format_func=lambda key: CONTENT_FIELDS[key],
         )
         match_mode = c4.radio("Correspondance", ["Au moins un terme", "Tous les termes"], index=0)
+    with st.expander("Plus gros sponsors", expanded=False):
+        t1, t2, t3 = st.columns([2, 1, 2])
+        top_criterion = t1.selectbox("Classer les sponsors par", list(RANKING_CRITERIA), index=0)
+        top_count = t2.number_input("Nombre", min_value=1, max_value=100, value=10, step=1)
+        top_only = t3.checkbox(
+            "Ne garder que les videos de ces sponsors",
+            value=False,
+            help="Filtre le tableau, les exports et les graphiques sur les plus gros sponsors du classement.",
+        )
     include_terms = parse_terms(include_raw)
     exclude_terms = parse_terms(exclude_raw)
 
@@ -385,6 +395,10 @@ def _render_sponsors_tab(plot_template: str, limit: int, auto_save_step: int, hi
         )
         filtered = filtered[content_mask.astype(bool)] if not filtered.empty else filtered
         st.caption(f"Filtre contenu : {len(filtered)} video(s) sur {len(df)}.")
+    if top_only and not filtered.empty:
+        biggest = top_sponsors(filtered.to_dict(orient="records"), int(top_count), top_criterion)
+        filtered = filtered[filtered["sponsors_potentiels"].apply(lambda values: any(x in _as_list(values) for x in biggest))]
+        st.caption(f"Plus gros sponsors ({top_criterion.lower()}) : {', '.join(biggest) if biggest else 'aucun'}.")
     filtered_records = filtered.to_dict(orient="records")
 
     st.subheader("Tableau des resultats")
@@ -442,6 +456,30 @@ def _render_sponsors_tab(plot_template: str, limit: int, auto_save_step: int, hi
     m7.metric("Engagement moyen", f"{avg_engagement:.2f}%")
 
     st.caption(f"Consommation quota YouTube estimee (derniere analyse): ~{st.session_state.last_quota_estimate} unite(s)")
+
+    st.subheader(f"Top {int(top_count)} des sponsors ({top_criterion.lower()})")
+    ranking_df = build_sponsor_ranking(filtered_records, top_criterion).head(int(top_count))
+    if ranking_df.empty:
+        st.caption("Aucun sponsor detecte dans les videos filtrees.")
+    else:
+        st.dataframe(ranking_df, width="stretch", hide_index=True)
+        rank_column = RANKING_CRITERIA[top_criterion]
+        fig_rank = px.bar(
+            ranking_df.iloc[::-1],
+            x=rank_column,
+            y="Sponsor",
+            orientation="h",
+            hover_data=["Videos", "Vues totales", "Chaines"],
+            title=f"Plus gros sponsors - {top_criterion.lower()}",
+            template=plot_template,
+        )
+        st.plotly_chart(fig_rank, width="stretch")
+        st.download_button(
+            "Telecharger le classement (CSV)",
+            ranking_df.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig"),
+            file_name=f"top_sponsors_{now}.csv",
+            mime="text/csv",
+        )
 
     st.subheader("Comparaison multi-chaines")
     channel_compare_df = build_channel_comparison(filtered_records)
