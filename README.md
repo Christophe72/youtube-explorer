@@ -2,6 +2,24 @@
 
 Application Python modulaire (français) pour explorer YouTube et analyser les sponsors dans des contenus vidéo, playlists et chaînes.
 
+![Accueil de l'application Streamlit](docs/images/accueil.png)
+
+## Aperçu
+
+Exemple d'analyse des 20 dernières vidéos d'une chaîne :
+
+**Filtres et tableau des résultats**
+
+![Filtres et tableau des résultats](docs/images/resultats.png)
+
+**Tableau de bord et comparaison multi-chaînes**
+
+![Tableau de bord](docs/images/tableau-de-bord.png)
+
+**Graphiques des sponsors**
+
+![Graphiques des sponsors](docs/images/graphiques.png)
+
 ## Fonctionnalités
 
 - Reconnaissance automatique des URL YouTube dans `utils/url_parser.py`.
