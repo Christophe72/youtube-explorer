@@ -22,6 +22,7 @@ from services.youtube_api import YouTubeAPI, YouTubeAPIError
 from utils.duration_parser import iso8601_to_seconds
 from utils.url_parser import URLParseError, parse_video_ids_input, parse_youtube_url
 from visualization.matplotlib_charts import build_channel_engagement_figure, build_monthly_sponsored_figure
+from web_tabs import render_channel_analysis_tab, render_comments_tab, render_search_tab, render_video_channel_tab
 
 
 def _build_clients() -> tuple[YouTubeAPI, SponsorDetector, SponsorBlockAPI]:
@@ -100,11 +101,12 @@ def _as_list(value: Any) -> list[Any]:
 def main() -> None:
     st.set_page_config(page_title="YouTube Sponsor Finder", page_icon="📺", layout="wide")
     st.title("YouTube Sponsor Finder")
-    st.caption("Analyse de sponsors sur videos, playlists, chaines et Shorts.")
+    st.caption("Analyse de sponsors, recherche avancee, commentaires et analyse de chaines YouTube.")
 
     mode_affichage = st.sidebar.radio("Mode visuel", ["Clair", "Sombre"], index=0)
     plot_template = "plotly_dark" if mode_affichage == "Sombre" else "plotly"
 
+    st.sidebar.caption("Options de l'onglet Sponsors")
     limit = st.sidebar.slider("Limite de videos a analyser", min_value=1, max_value=500, value=100, step=1)
     auto_save_step = st.sidebar.selectbox("Sauvegarde progressive", options=[0, 25, 50, 100], index=1)
     history_store = HistoryStore()
@@ -117,6 +119,22 @@ def main() -> None:
             recent_df = pd.DataFrame(recent_items)
             st.dataframe(recent_df[["searched_at", "source_type", "analyzed_count", "sponsored_count", "quota_estimate"]], hide_index=True)
 
+    tab_sponsors, tab_search, tab_video, tab_comments, tab_channel = st.tabs(
+        ["Sponsors", "Recherche avancee", "Video / Chaine", "Commentaires", "Analyse chaine"]
+    )
+    with tab_sponsors:
+        _render_sponsors_tab(plot_template, limit, auto_save_step, history_store)
+    with tab_search:
+        render_search_tab()
+    with tab_video:
+        render_video_channel_tab()
+    with tab_comments:
+        render_comments_tab()
+    with tab_channel:
+        render_channel_analysis_tab()
+
+
+def _render_sponsors_tab(plot_template: str, limit: int, auto_save_step: int, history_store: HistoryStore) -> None:
     st.subheader("Source des videos")
     url_input = st.text_input(
         "URL YouTube",
@@ -355,7 +373,7 @@ def main() -> None:
     display_df["calculated_indicators"] = display_df["calculated_indicators"].astype(str)
     display_df["detected_text_signals"] = display_df["detected_text_signals"].astype(str)
 
-    st.dataframe(display_df, use_container_width=True, hide_index=True)
+    st.dataframe(display_df, width="stretch", hide_index=True)
     st.caption("Absence de SponsorBlock ou detection faible != absence certaine de sponsor.")
 
     csv_bytes = display_df.to_csv(index=False, encoding="utf-8-sig").encode("utf-8-sig")
@@ -402,7 +420,7 @@ def main() -> None:
     if channel_compare_df.empty:
         st.caption("Comparaison indisponible : donnees de chaine insuffisantes.")
     else:
-        st.dataframe(channel_compare_df, use_container_width=True, hide_index=True)
+        st.dataframe(channel_compare_df, width="stretch", hide_index=True)
         if len(channel_compare_df) > 1:
             fig_compare = px.bar(
                 channel_compare_df,
@@ -412,7 +430,7 @@ def main() -> None:
                 title="Engagement moyen et taux sponsor potentiel par chaine",
                 template=plot_template,
             )
-            st.plotly_chart(fig_compare, use_container_width=True)
+            st.plotly_chart(fig_compare, width="stretch")
 
     exploded = filtered.explode("sponsors_potentiels")
     exploded = exploded[exploded["sponsors_potentiels"].notna() & (exploded["sponsors_potentiels"] != "")]
@@ -422,17 +440,17 @@ def main() -> None:
         sponsor_count = exploded["sponsors_potentiels"].value_counts().reset_index()
         sponsor_count.columns = ["Sponsor", "Occurrences"]
         fig1 = px.bar(sponsor_count, x="Sponsor", y="Occurrences", title="Sponsors les plus frequents", template=plot_template)
-        g1.plotly_chart(fig1, use_container_width=True)
+        g1.plotly_chart(fig1, width="stretch")
 
         views_by_sponsor = exploded.groupby("sponsors_potentiels", as_index=False)["view_count"].sum()
         views_by_sponsor.columns = ["Sponsor", "Vues"]
         fig2 = px.bar(views_by_sponsor, x="Sponsor", y="Vues", title="Vues associees a chaque sponsor", template=plot_template)
-        g2.plotly_chart(fig2, use_container_width=True)
+        g2.plotly_chart(fig2, width="stretch")
 
         by_channel = exploded.groupby(["channel_title", "sponsors_potentiels"], as_index=False).size()
         by_channel.columns = ["Chaine", "Sponsor", "Occurrences"]
         fig3 = px.bar(by_channel, x="Chaine", y="Occurrences", color="Sponsor", title="Sponsors par chaine", template=plot_template)
-        st.plotly_chart(fig3, use_container_width=True)
+        st.plotly_chart(fig3, width="stretch")
 
     by_month = filtered.copy()
     by_month["month"] = pd.to_datetime(by_month["published_at"], errors="coerce", utc=True).dt.to_period("M").astype(str)
@@ -441,7 +459,7 @@ def main() -> None:
         monthly = by_month.groupby("month", as_index=False).size()
         monthly.columns = ["Mois", "Videos sponsorisees"]
         fig4 = px.line(monthly, x="Mois", y="Videos sponsorisees", markers=True, title="Videos sponsorisees par mois", template=plot_template)
-        st.plotly_chart(fig4, use_container_width=True)
+        st.plotly_chart(fig4, width="stretch")
 
     st.subheader("Graphiques Matplotlib")
     mpl_channel = build_channel_engagement_figure(channel_compare_df.to_dict(orient="records") if not channel_compare_df.empty else [])
