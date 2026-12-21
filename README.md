@@ -31,13 +31,14 @@ Exemple d'analyse des 20 dernières vidéos d'une chaîne :
 - Historique SQLite des recherches dans `persistence/history_store.py`.
 - Graphiques Matplotlib complementaires dans `visualization/matplotlib_charts.py`.
 - Interface Streamlit complète dans `app.py`, organisée en onglets :
-  - **Sponsors** : analyse d'une vidéo, playlist ou chaîne (filtres, statistiques, graphiques Plotly/Matplotlib, export CSV/Excel/JSON),
+  - **Sponsors** : analyse d'une vidéo, playlist ou chaîne (filtres par contenu, top des plus gros sponsors, statistiques, graphiques Plotly/Matplotlib, export CSV/Excel/JSON),
+  - **Découverte sponsors** : échantillonne des vidéos YouTube (thème, langue, région, période) et classe les sponsors par taux de participation (part des vidéos et des chaînes où ils apparaissent),
   - **Recherche avancée** : filtres API natifs + filtres locaux (vues, durée, mot-clé), pagination « Charger plus »,
   - **Vidéo / Chaîne** : détails et statistiques d'une vidéo ou d'une chaîne,
   - **Commentaires** : commentaires + réponses, filtres auteur/date/mot-clé, tri par likes, pagination,
   - **Analyse chaîne** : vidéos populaires, dernières publications, mots-clés dominants.
 
-  Les onglets autres que Sponsors sont définis dans `web_tabs.py`.
+  Les onglets autres que Sponsors sont définis dans `web_tabs.py` et `discovery_tab.py`.
 - Interface Tkinter enrichie dans `gui.py` :
   - tableaux `ttk.Treeview` triables avec barres de défilement,
   - menu contextuel clic droit (copie ID/URL, ouverture navigateur),
@@ -182,6 +183,7 @@ Les analyses Streamlit sont enregistrees localement dans `data/history.db` (SQLi
 ```text
 youtube-explorer/
 ├── app.py
+├── discovery_tab.py
 ├── web_tabs.py
 ├── main.py
 ├── gui.py

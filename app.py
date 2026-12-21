@@ -16,6 +16,7 @@ from analytics.channel_compare import build_channel_comparison
 from analytics.engagement import compute_engagement_metrics
 from analytics.sponsor_ranking import RANKING_CRITERIA, build_sponsor_ranking, top_sponsors
 from config import get_api_key
+from discovery_tab import render_discovery_tab
 from persistence.history_store import HistoryStore
 from services.sponsor_detector import SponsorDetector
 from services.sponsorblock_api import SponsorBlockAPI, SponsorBlockError
@@ -121,11 +122,13 @@ def main() -> None:
             recent_df = pd.DataFrame(recent_items)
             st.dataframe(recent_df[["searched_at", "source_type", "analyzed_count", "sponsored_count", "quota_estimate"]], hide_index=True)
 
-    tab_sponsors, tab_search, tab_video, tab_comments, tab_channel = st.tabs(
-        ["Sponsors", "Recherche avancee", "Video / Chaine", "Commentaires", "Analyse chaine"]
+    tab_sponsors, tab_discovery, tab_search, tab_video, tab_comments, tab_channel = st.tabs(
+        ["Sponsors", "Decouverte sponsors", "Recherche avancee", "Video / Chaine", "Commentaires", "Analyse chaine"]
     )
     with tab_sponsors:
         _render_sponsors_tab(plot_template, limit, auto_save_step, history_store)
+    with tab_discovery:
+        render_discovery_tab(plot_template)
     with tab_search:
         render_search_tab()
     with tab_video:
