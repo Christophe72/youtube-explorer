@@ -19,6 +19,7 @@ from persistence.history_store import HistoryStore
 from services.sponsor_detector import SponsorDetector
 from services.sponsorblock_api import SponsorBlockAPI, SponsorBlockError
 from services.youtube_api import YouTubeAPI, YouTubeAPIError
+from utils.content_filter import CONTENT_FIELDS, matches_content, parse_terms
 from utils.duration_parser import iso8601_to_seconds
 from utils.url_parser import URLParseError, parse_video_ids_input, parse_youtube_url
 from visualization.matplotlib_charts import build_channel_engagement_figure, build_monthly_sponsored_figure
@@ -347,6 +348,25 @@ def _render_sponsors_tab(plot_template: str, limit: int, auto_save_step: int, hi
 
     min_confidence = col5.slider("Confiance min", min_value=0, max_value=100, value=0)
 
+    with st.expander("Filtrer par contenu", expanded=False):
+        c1, c2 = st.columns(2)
+        include_raw = c1.text_input(
+            "Contient",
+            placeholder='ex: vpn, gaming, "carte graphique"',
+            help='Termes separes par des virgules. Une expression exacte se met entre guillemets. Majuscules et accents ignores.',
+        )
+        exclude_raw = c2.text_input("Exclure si contient", placeholder="ex: short, live")
+        c3, c4 = st.columns([3, 1])
+        content_fields = c3.multiselect(
+            "Chercher dans",
+            options=list(CONTENT_FIELDS),
+            default=["title", "description", "tags"],
+            format_func=lambda key: CONTENT_FIELDS[key],
+        )
+        match_mode = c4.radio("Correspondance", ["Au moins un terme", "Tous les termes"], index=0)
+    include_terms = parse_terms(include_raw)
+    exclude_terms = parse_terms(exclude_raw)
+
     filtered = df.copy()
     if sponsor_filter:
         filtered = filtered[filtered["sponsors_potentiels"].apply(lambda values: any(x in _as_list(values) for x in sponsor_filter))]
@@ -357,6 +377,14 @@ def _render_sponsors_tab(plot_template: str, limit: int, auto_save_step: int, hi
         filtered = filtered[(filtered["published_date"] >= start_date) & (filtered["published_date"] <= end_date)]
     filtered = filtered[(filtered["view_count"] >= views_range[0]) & (filtered["view_count"] <= views_range[1])]
     filtered = filtered[filtered["confiance"] >= min_confidence]
+    if (include_terms or exclude_terms) and content_fields:
+        match_all = match_mode == "Tous les termes"
+        content_mask = filtered.apply(
+            lambda row: matches_content(row.to_dict(), include_terms, exclude_terms, content_fields, match_all),
+            axis=1,
+        )
+        filtered = filtered[content_mask.astype(bool)] if not filtered.empty else filtered
+        st.caption(f"Filtre contenu : {len(filtered)} video(s) sur {len(df)}.")
     filtered_records = filtered.to_dict(orient="records")
 
     st.subheader("Tableau des resultats")
